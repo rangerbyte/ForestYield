@@ -6,10 +6,13 @@ Aplicación web para rellenar el informe del agente medioambiental / forestal so
 
 1. Abre el PDF de la petición de informe.
 2. Rellena los datos dasocráticos, el tratamiento de restos, los condicionantes, la opción I, II o III, las observaciones y la fecha.
-3. Dibuja tu firma o añade una imagen.
-4. Descarga o comparte el PDF. Es el documento original con tus datos escritos encima.
+3. Si marcas que hay una propuesta de señalamiento diferente a lo solicitado, rellena el estadillo: se añade al final del mismo PDF.
+4. Firma con el dedo en el móvil (o con el ratón), o añade una imagen de tu firma.
+5. Descarga o comparte el PDF. Es el documento original con tus datos escritos encima, y su nombre lleva el número de expediente.
 
 Los informes empezados se guardan en el propio navegador y se pueden retomar desde la pantalla de inicio. Los PDF, los datos y la firma no se envían a ningún servidor.
+
+Para probarla sin datos reales hay una petición anonimizada en [`ejemplo/peticion_ejemplo.pdf`](ejemplo/peticion_ejemplo.pdf).
 
 ## Publicar en GitHub Pages
 

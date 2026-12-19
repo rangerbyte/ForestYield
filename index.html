@@ -45,6 +45,16 @@
       <section class="panel"><h2>Tratamiento de restos</h2><div id="restos"></div></section>
       <section class="panel"><h2>Condicionantes ambientales y técnicos</h2><div id="condicionantes"></div></section>
       <section class="panel"><h2>El agente informa</h2><div id="opciones"></div></section>
+      <section class="panel" id="panelSenal" hidden>
+        <h2>Propuesta de demarcación / señalamiento</h2>
+        <p class="nota">Se añade al final del PDF. Si hay varias líneas del mismo diámetro, se usan las hojas que hagan falta.</p>
+        <div id="lineas"></div>
+        <div class="fila">
+          <button type="button" id="lineaMas">Añadir línea</button>
+          <button type="button" id="lineasSolicitado">Copiar lo solicitado</button>
+        </div>
+        <datalist id="l-especies"></datalist><datalist id="l-clases"></datalist>
+      </section>
       <section class="panel">
         <h2><label for="observaciones">Observaciones</label></h2>
         <textarea id="observaciones" data-k="observaciones" rows="6"></textarea>
@@ -63,7 +73,7 @@
         </div>
         <div id="firmas" class="firmas"></div>
         <div class="fila">
-          <button type="button" id="firmaDibujar">Dibujar firma</button>
+          <button type="button" id="firmaDibujar" class="principal">Firmar con el dedo</button>
           <button type="button" id="firmaImagen">Añadir imagen de firma</button>
           <input type="file" id="firmaFile" accept="image/png,image/jpeg" hidden>
         </div>
@@ -81,8 +91,8 @@
 </main>
 
 <dialog id="dlgFirma">
-  <h2>Dibuja tu firma</h2>
-  <canvas id="lienzo" width="900" height="450"></canvas>
+  <h2>Firma con el dedo</h2>
+  <canvas id="lienzo"></canvas>
   <div class="fila">
     <button type="button" id="lienzoLimpiar">Borrar</button>
     <button type="button" id="lienzoCancelar">Cancelar</button>
@@ -92,6 +102,7 @@
 
 <script src="lib/pdf.min.js"></script>
 <script src="lib/pdf-lib.min.js"></script>
+<script src="estadillo.js"></script>
 <script src="plantilla.js"></script>
 <script src="app.js"></script>
 </body>

@@ -40,6 +40,30 @@ const TEXTOS = {
   exclusion:["cond",[[648,1715,582]]]
 };
 
+// estadillo de señalamiento: columnas [x inicial, x final] y filas (línea de abajo)
+const EST = {
+  esp:[79.9,219.1], corta:[219.6,248.2], poda:[248.6,278.3], clase:[278.8,348.2], nPoda:[411.7,474], nCorta:[474.5,536.8],
+  y0:842-358.4, paso:24.65, filas:["<10","10-19","20-29","30-39","40-49",">50"]
+};
+
+/* Reparte las líneas en hojas: en cada una solo cabe una fila por diámetro */
+function hojasSenal(lineas){
+  const hojas = [];
+  for(const l of lineas||[]){
+    const n = parseInt(l.n,10), f = EST.filas.indexOf(l.diam);
+    if(!(n>0) || f<0) continue;
+    const k = l.tipo==="Poda" ? "nPoda" : "nCorta", igual = r => r && !r[k] && r.esp===l.esp && r.clase===l.clase;
+    let h = hojas.find(h=>igual(h[f])) || hojas.find(h=>!h[f]);
+    if(!h) hojas.push(h = []);
+    h[f] = h[f] || {esp:l.esp||"", clase:l.clase||""};
+    h[f][k] = n;
+  }
+  return hojas;
+}
+
+// «EAM» siempre en mayúsculas; el resto del texto se deja como esté
+const eamMayus = s => String(s||"").replace(/\beam(?=\b|\d)/gi,"EAM");
+
 const mul = (a,b) => [a[0]*b[0]+a[2]*b[1], a[1]*b[0]+a[3]*b[1], a[0]*b[2]+a[2]*b[3],
   a[1]*b[2]+a[3]*b[3], a[0]*b[4]+a[2]*b[5]+a[4], a[1]*b[4]+a[3]*b[5]+a[5]];
 
@@ -188,9 +212,16 @@ async function leer(bytes){
 }
 
 /* Escribe los datos del agente sobre el PDF original */
-async function rellenar(bytes, sitio, st, firma){
+async function rellenar(bytes, sitio, st, firma, expediente){
   const {PDFDocument, StandardFonts, rgb, LineCapStyle} = PDFLib;
-  const pdf = await PDFDocument.load(bytes), hojas = pdf.getPages();
+  const pdf = await PDFDocument.load(bytes);
+  const senal = st.opcion==="I" && st.diferente && sitio.diferente ? hojasSenal(st.senal) : [];
+  const base = pdf.getPageCount();
+  if(senal.length){
+    const est = await PDFDocument.load(Uint8Array.from(atob(ESTADILLO_PDF), c=>c.charCodeAt(0)));
+    for(let i=0; i<senal.length; i++) pdf.addPage((await pdf.copyPages(est,[0]))[0]);
+  }
+  const hojas = pdf.getPages();
   const font = await pdf.embedFont(StandardFonts.Helvetica);
   const tinta = rgb(13/255,27/255,140/255), avisos = [];
 
@@ -262,7 +293,7 @@ async function rellenar(bytes, sitio, st, firma){
     for(;; t-=.5){ z = zona1(t); r = repartir(obs, z.map(l=>l.w), t); if(!r.sobra || t<=8) break; }
     r.out.forEach((l,i)=>pon(o.p,l,z[i].x,z[i].y,t));
     if(r.sobra){                                // sigue debajo de la firma
-      const p = sitio.fdo.p; let y = sitio.fdo.y-30; const ls = [];
+      const p = sitio.fdo.p; let y = sitio.fdo.y-(firma?88:30); const ls = [];
       pon(p,"OBSERVACIONES (continuación):",58.5,y,t); y -= t*1.6;
       for(; y>50; y-=t*1.3) ls.push(y);
       const r2 = repartir(r.sobra, ls.map(()=>der-58.5), t);
@@ -283,21 +314,37 @@ async function rellenar(bytes, sitio, st, firma){
       centrado(f.p,anio.slice(2),f.x+253,f.y+2,9);
     }
   }
-  const fdo = limpio(st.fdo).replace(/\n/g," ").trim();
+  const fdo = eamMayus(limpio(st.fdo)).replace(/\n/g," ").trim();
   if(fdo){
     const f = sitio.fdo; let t = 10; while(t>6 && ancho(fdo,t)>225) t -= .5;
     pon(f.p,fdo,f.x+32,f.y+2,t);
   }
-  if(firma){
-    const img = await pdf.embedPng(firma), f = sitio.fdo;
-    const nuevo = !!sitio.fecha, mw = nuevo?78:100, mh = nuevo?58:62, e = Math.min(mw/img.width, mh/img.height);
-    const w = img.width*e, h = img.height*e;
-    // a la derecha de «EL AGENTE…» en el modelo nuevo; sobre la fecha en el antiguo
-    const cx = nuevo ? f.x+227 : f.x+120, y = nuevo ? f.y+9 : sitio.lugar ? sitio.lugar.y+10 : f.y+30;
-    hojas[f.p].drawImage(img,{x:cx-w/2, y, width:w, height:h});
+  const img = firma ? await pdf.embedPng(firma) : null;
+  senal.forEach((h,i) => {
+    const p = base+i;
+    const celda = (s,[a,b],y,t) => {            // hasta tres renglones centrados en la celda
+      s = limpio(s).replace(/\n/g," ").trim(); if(!s) return;
+      let r; const w = b-a-4;
+      for(;; t-=.25){ r = repartir(s,Array(Math.max(1,Math.floor(21/(t*1.1)))).fill(w),t); if((!r.sobra && s.split(" ").every(q=>ancho(q,t)<=w)) || t<=4.5) break; }
+      if(r.sobra && !avisos.includes("senal")) avisos.push("senal");
+      r.out.forEach((l,j)=>centrado(p,l,(a+b)/2,y+12.2-t*.36+((r.out.length-1)/2-j)*t*1.1,t));
+    };
+    pon(p,limpio(expediente).replace(/^37(?=\D)/,""),243,604.2,10);
+    h.forEach((f,j) => {
+      const y = EST.y0-j*EST.paso;
+      celda(f.esp,EST.esp,y,9); celda(f.clase,EST.clase,y,7);
+      if(f.nCorta){ celda("X",EST.corta,y,10); celda(String(f.nCorta),EST.nCorta,y,9); }
+      if(f.nPoda){ celda("X",EST.poda,y,10); celda(String(f.nPoda),EST.nPoda,y,9); }
+    });
+    if(img){ const e = Math.min(140/img.width,66/img.height), w = img.width*e; hojas[p].drawImage(img,{x:339-w/2, y:158-img.height*e, width:w, height:img.height*e}); }
+    if(fdo){ let t = 11; while(t>6 && ancho(fdo,t)>250) t -= .5; centrado(p,fdo,339,166,t); }
+  });
+  if(img){                                      // la firma va siempre debajo del Fdo.
+    const f = sitio.fdo, e = Math.min(130/img.width,60/img.height), w = img.width*e, h = img.height*e;
+    hojas[f.p].drawImage(img,{x:f.x+85-w/2, y:f.y-8-h, width:w, height:h});
   }
   return {bytes:await pdf.save(), avisos};
 }
 
-return {leer, rellenar};
+return {leer, rellenar, hojasSenal, eamMayus};
 })();

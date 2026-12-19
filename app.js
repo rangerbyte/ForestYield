@@ -68,16 +68,61 @@ function dependientes(){
   form.querySelectorAll("[data-de]").forEach(d => d.hidden = !inf.st[d.dataset.de]);
   const d = $("opciones").querySelector("[data-k=diferente]");
   if(d) d.closest("label").hidden = inf.st.opcion!=="I";
+  $("panelSenal").hidden = !conSenal();
+  if(conSenal() && !(inf.st.senal||[]).length){ inf.st.senal = [lineaVacia()]; pintarLineas(); }
+}
+/* Periodo de quema por defecto: de noviembre a marzo. Se puede cambiar a mano */
+const QUEMA = {desde:"noviembre", hasta:"marzo"};
+function ponQuema(){
+  for(const k in QUEMA) if(!inf.st[k]){ inf.st[k] = QUEMA[k]; form.querySelector(`[data-k="${k}"]`).value = QUEMA[k]; }
 }
 form.addEventListener("input", e => {
   const el = e.target, k = el.dataset.k; if(!k || !inf) return;
+  if(k==="fdo"){
+    const v = Plantilla.eamMayus(el.value);
+    if(v!==el.value){ const c = el.selectionStart; el.value = v; el.setSelectionRange(c,c); }
+  }
   inf.st[k] = el.type==="checkbox" ? el.checked : el.value;
+  if(k==="quema" && el.checked) ponQuema();
   // lo que se oculta al desmarcar una casilla no debe quedar escrito en el PDF
   const caja = el.type==="checkbox" && !el.checked && form.querySelector(`[data-de="${k}"]`);
   if(caja) caja.querySelectorAll("[data-k]").forEach(i=>{ i.value = ""; inf.st[i.dataset.k] = ""; });
   if(k==="fdo" || k==="lugar") ponLS("aprov_prefs",{...leeLS("aprov_prefs",{}),[k]:el.value});
   dependientes(); cambio();
 });
+
+/* ---------- propuesta de señalamiento ---------- */
+const DIAM = ["<10","10-19","20-29","30-39","40-49",">50"];
+const lineaVacia = () => ({esp:"", tipo:"Corta", diam:"", n:"", clase:""});
+function pintarLineas(){
+  const op = (l,v) => l.map(o=>`<option${o===v?" selected":""}>${esc(o)}</option>`).join("");
+  $("lineas").innerHTML = (inf.st.senal||[]).map((l,i) => `<div class="linea" data-i="${i}">
+    <label>Especie <input type="text" data-l="esp" list="l-especies" value="${esc(l.esp)}"></label>
+    <label>Clase de aprovechamiento <input type="text" data-l="clase" list="l-clases" value="${esc(l.clase)}"></label>
+    <label class="corto">Tipo <select data-l="tipo">${op(["Corta","Poda"],l.tipo)}</select></label>
+    <label class="corto">Diámetro (cm) <select data-l="diam"><option value="">Elegir</option>${op(DIAM,l.diam)}</select></label>
+    <label class="corto">Nº árboles <input type="text" inputmode="numeric" data-l="n" value="${esc(l.n)}"></label>
+    <button type="button">Quitar línea</button></div>`).join("");
+  $("lineas").querySelectorAll(".linea button").forEach(b => b.onclick = () => {
+    inf.st.senal.splice(+b.parentNode.dataset.i,1); pintarLineas(); cambio();
+  });
+}
+$("lineas").addEventListener("input", e => {
+  const el = e.target, k = el.dataset.l; if(!k) return;
+  if(k==="n") el.value = el.value.replace(/\D/g,"");
+  inf.st.senal[+el.closest(".linea").dataset.i][k] = el.value; cambio();
+});
+$("lineaMas").onclick = () => {
+  const l = inf.st.senal = inf.st.senal||[], u = l[l.length-1];
+  l.push(u ? {...u, diam:"", n:""} : lineaVacia()); pintarLineas(); cambio();
+};
+$("lineasSolicitado").onclick = () => {
+  if((inf.st.senal||[]).some(l=>l.n) && !confirm("Se sustituirán las líneas que has escrito por lo solicitado. ¿Continuar?")) return;
+  inf.st.senal = inf.datos.actuaciones.flatMap(a=>a.filas.map(f=>({esp:a.especie, tipo:/poda/i.test(a.tipo)?"Poda":"Corta",
+    diam:f.clase==="40-50"?"40-49":f.clase, n:String(f.n), clase:a.clase})));
+  pintarLineas(); cambio();
+};
+const conSenal = () => inf.st.opcion==="I" && !!inf.st.diferente && !!inf.sitio.diferente;
 
 function pintarResumen(){
   const D = inf.datos, sup = D.recintos.reduce((s,r)=>s+r.sup,0);
@@ -93,6 +138,9 @@ function pintarOpciones(){
   $("opciones").innerHTML = ["I","II","III"].map(o => `<label class="casilla"><input type="radio" name="opcion" data-k="opcion" value="${o}"><span><b>${o}.</b> ${esc(inf.textos[o]||"")}</span></label>` +
     (o==="I" && inf.sitio.diferente ? `<label class="casilla sub"><input type="checkbox" data-k="diferente"><span>Se realiza propuesta de señalamiento diferente a lo solicitado</span></label>` : "")).join("");
   $("campoLugar").hidden = !inf.sitio.lugar;
+  const lista = k => [...new Set(inf.datos.actuaciones.map(a=>a[k]).filter(Boolean))].map(v=>`<option value="${esc(v)}">`).join("");
+  $("l-especies").innerHTML = lista("especie"); $("l-clases").innerHTML = lista("clase");
+  pintarLineas();
 }
 
 /* ---------- abrir ---------- */
@@ -179,7 +227,7 @@ function cambio(ya){
 }
 async function generar(){
   const i = inf, f = firmaElegida();
-  const r = await Plantilla.rellenar(i.pdf, i.sitio, i.st, f && f.mime ? "data:"+f.mime+";base64,"+f.b64 : null);
+  const r = await Plantilla.rellenar(i.pdf, i.sitio, i.st, f && f.mime ? "data:"+f.mime+";base64,"+f.b64 : null, i.datos.expediente);
   if(i!==inf) return null;
   salida = r.bytes; hayAvisos = r.avisos; pendientes();
   return salida;
@@ -202,12 +250,18 @@ function pendientes(){
   const s = inf.st, f = [];
   if(!s.opcion) f.push("elegir la opción I, II o III");
   if(s.opcion==="III" && !(s.observaciones||"").trim()) f.push("motivar el informe desfavorable en observaciones");
+  if(conSenal()){
+    const l = (s.senal||[]).filter(l=>l.n||l.esp||l.diam||l.clase);
+    if(!l.length) f.push("rellenar la propuesta de señalamiento");
+    else if(l.some(l=>!(+l.n>0)||!l.esp.trim()||!l.diam)) f.push("especie, diámetro o número de árboles en la propuesta de señalamiento");
+  }
   if(!s.fecha) f.push("la fecha");
-  if(!(s.fdo||"").trim()) f.push("el nombre en Fdo.");
+  if(!(s.fdo||"").trim()) f.push("el nombre en «Fdo.»");
   if(!firmaElegida()) f.push("la firma");
   const t = []; if(f.length) t.push("Falta: "+f.join(", ")+".");
   if(hayAvisos.length) t.push("Hay textos que no caben en su hueco; acórtalos: "+hayAvisos.map(k=>{
     const el = form.querySelector(`[data-k="${k}"]`);
+    if(k==="senal") return "Clase de aprovechamiento de la propuesta";
     return k==="observaciones" ? "Observaciones" : el.getAttribute("aria-label") || el.closest("label").textContent.trim();
   }).join("; ")+".");
   $("pendiente").textContent = t.join(" ") || "Informe completo";
@@ -309,20 +363,60 @@ $("firmaFile").onchange = async e => {
     c.width = b.width*k; c.height = b.height*k; c.getContext("2d").drawImage(b,0,0,c.width,c.height); guardarFirma(c);
   }catch(err){ console.error(err); alert("No se ha podido leer esa imagen. Usa JPEG o PNG."); }
 };
-const lz = $("lienzo"), gz = lz.getContext("2d",{willReadFrequently:true}); let trazo = null;
-const punto = e => { const r = lz.getBoundingClientRect(); return [(e.clientX-r.left)*lz.width/r.width,(e.clientY-r.top)*lz.height/r.height]; };
-const limpiar = () => gz.clearRect(0,0,lz.width,lz.height);
-lz.onpointerdown = e => { lz.setPointerCapture(e.pointerId); trazo = punto(e); };
-lz.onpointermove = e => {
-  if(!trazo) return; const p = punto(e);
-  gz.strokeStyle = "#0d1b8c"; gz.lineWidth = 6; gz.lineCap = gz.lineJoin = "round";
-  gz.beginPath(); gz.moveTo(...trazo); gz.lineTo(...p); gz.stroke(); trazo = p;
-};
-lz.onpointerup = lz.onpointercancel = () => trazo = null;
-$("firmaDibujar").onclick = () => { limpiar(); $("dlgFirma").showModal(); };
-$("lienzoLimpiar").onclick = limpiar;
+/* Firma con el dedo: se guardan los trazos, así no se pierden al girar el móvil */
+const lz = $("lienzo"); let trazos = [], dedo = null;
+function dibujarTrazos(g, lista, dx, dy){
+  g.strokeStyle = g.fillStyle = "#0d1b8c"; g.lineWidth = 3; g.lineCap = g.lineJoin = "round";
+  for(const t of lista){
+    const p = t.map(([x,y])=>[x-dx,y-dy]);
+    g.beginPath();
+    if(p.length<2){ g.arc(p[0][0],p[0][1],2,0,7); g.fill(); continue; }
+    g.moveTo(...p[0]);
+    for(let i=1;i<p.length-1;i++) g.quadraticCurveTo(...p[i],(p[i][0]+p[i+1][0])/2,(p[i][1]+p[i+1][1])/2);
+    g.lineTo(...p[p.length-1]); g.stroke();
+  }
+}
+function repintar(){
+  const r = window.devicePixelRatio||1, w = Math.round(lz.clientWidth*r), h = Math.round(lz.clientHeight*r);
+  if(lz.width!==w || lz.height!==h){ lz.width = w; lz.height = h; }
+  const g = lz.getContext("2d"); g.setTransform(1,0,0,1,0,0); g.clearRect(0,0,w,h); g.setTransform(r,0,0,r,0,0);
+  dibujarTrazos(g,trazos,0,0);
+  $("lienzoGuardar").disabled = $("lienzoLimpiar").disabled = !trazos.length;
+}
+const punto = e => { const r = lz.getBoundingClientRect(); return [e.clientX-r.left-lz.clientLeft, e.clientY-r.top-lz.clientTop]; };
+lz.addEventListener("pointerdown", e => {
+  if(dedo!==null || e.button>0) return;         // solo cuenta el primer dedo, no la palma
+  e.preventDefault(); dedo = e.pointerId;
+  try{ lz.setPointerCapture(dedo); }catch(_){}
+  trazos.push([punto(e)]); repintar();
+});
+lz.addEventListener("pointermove", e => {
+  if(e.pointerId!==dedo) return;
+  const c = e.getCoalescedEvents ? e.getCoalescedEvents() : [];
+  (c.length?c:[e]).forEach(x=>trazos[trazos.length-1].push(punto(x))); repintar();
+});
+for(const ev of ["pointerup","pointercancel"]) lz.addEventListener(ev, e => { if(e.pointerId===dedo) dedo = null; });
+lz.addEventListener("touchmove", e => e.preventDefault(), {passive:false});
+/* Al girar el móvil, encaja en el nuevo recuadro lo que ya estaba firmado */
+function encajar(){
+  const p = trazos.flat(), W = lz.clientWidth, H = lz.clientHeight; if(!p.length || !W || !H) return;
+  const xs = p.map(q=>q[0]), ys = p.map(q=>q[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  if(x0>=0 && y0>=0 && x1<=W && y1<=H) return;
+  const k = Math.min(1,(W-20)/Math.max(1,x1-x0),(H-20)/Math.max(1,y1-y0)), dx = (W-(x1-x0)*k)/2, dy = (H-(y1-y0)*k)/2;
+  trazos = trazos.map(t=>t.map(([x,y])=>[(x-x0)*k+dx,(y-y0)*k+dy]));
+}
+new ResizeObserver(() => { if($("dlgFirma").open){ if(dedo===null) encajar(); repintar(); } }).observe(lz);
+$("firmaDibujar").onclick = () => { trazos = []; dedo = null; $("dlgFirma").showModal(); repintar(); };
+$("lienzoLimpiar").onclick = () => { trazos = []; repintar(); };
 $("lienzoCancelar").onclick = () => $("dlgFirma").close();
-$("lienzoGuardar").onclick = () => { if(guardarFirma(lz)) $("dlgFirma").close(); };
+$("lienzoGuardar").onclick = () => {
+  const p = trazos.flat(); if(!p.length) return;
+  const x0 = Math.min(...p.map(q=>q[0]))-5, y0 = Math.min(...p.map(q=>q[1]))-5;
+  const w = Math.max(...p.map(q=>q[0]))+5-x0, h = Math.max(...p.map(q=>q[1]))+5-y0, k = Math.min(3,1600/Math.max(w,h));
+  const c = document.createElement("canvas"); c.width = Math.ceil(w*k); c.height = Math.ceil(h*k);
+  const g = c.getContext("2d"); g.scale(k,k); dibujarTrazos(g,trazos,x0,y0);
+  if(guardarFirma(c)) $("dlgFirma").close();
+};
 
 pintarFrases(); listar();
 if("serviceWorker" in navigator && /^http/.test(location.protocol)) navigator.serviceWorker.register("sw.js").catch(()=>{});
