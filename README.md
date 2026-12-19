@@ -7,7 +7,7 @@ Aplicación web para rellenar el informe del agente medioambiental / forestal so
 
 ## Uso
 
-1. Abre el PDF de la petición de informe.
+1. Abre el PDF de la petición de informe: elígelo, arrástralo o cópialo y pégalo (Ctrl+V o ⌘V; en el móvil o la tablet, mantén pulsado el recuadro de pegar).
 2. Rellena los datos dasocráticos, el tratamiento de restos, los condicionantes, la opción I, II o III, las observaciones y la fecha.
 3. Si marcas que hay una propuesta de señalamiento diferente a lo solicitado, rellena el estadillo: se añade al final del mismo PDF.
 4. Firma con el dedo en el móvil (o con el ratón), o añade una imagen de tu firma.

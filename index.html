@@ -32,6 +32,8 @@ button.principal:hover{background:var(--oscuro)}
 #drop input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;font-size:16px}
 #drop:hover{background:#f3f7ef}
 #drop:focus-within{outline:3px solid #86b37e}
+#pegar{margin-top:10px;min-height:48px;padding:12px;border:1px solid #bdb59f;border-radius:8px;background:#fff;text-align:center;font-size:16px;caret-color:transparent;cursor:pointer;-webkit-user-select:text;user-select:text}
+#pegar:empty::before{content:attr(data-ayuda);color:var(--suave);font-size:14px}
 #drop.sobre{border-color:var(--verde);background:#eef5ea}
 .aviso{color:var(--ambar);background:#fdf6e8;border:1px solid #e8d9b8;border-radius:8px;padding:10px 12px;margin:12px 0 0}
 #guardados{list-style:none;margin:0;padding:0}
@@ -123,9 +125,11 @@ window.addEventListener("error", function(e){
   <section class="panel">
     <div id="drop">
       <strong>Abrir el PDF de la petición de informe</strong>
-      <span id="dropTxt">Pulsa para elegirlo, arrástralo aquí o pégalo</span>
+      <span id="dropTxt">Pulsa para elegirlo, o arrástralo aquí</span>
       <input type="file" id="file" accept="application/pdf,.pdf" aria-label="Abrir el PDF de la petición de informe">
     </div>
+    <div id="pegar" contenteditable="true" inputmode="none" role="textbox" spellcheck="false" aria-label="Pegar aquí un PDF copiado"
+      data-ayuda="O pega aquí un PDF copiado: Ctrl+V o ⌘V; en el móvil o la tablet, mantén pulsado y elige «Pegar»"></div>
     <p id="msg" class="aviso" role="alert" hidden></p>
     <p class="nota">El documento no sale de este dispositivo: se lee y se rellena en el propio navegador.</p>
   </section>
@@ -811,15 +815,34 @@ function mostrar(i){
   verPestana(false); $("paginas").innerHTML = ""; scrollTo(0,0);
   cambio(true);
 }
-$("btnInicio").onclick = async () => {
+async function volverInicio(){
   clearTimeout(reloj); await guardar(); inf = null;
   $("inicio").hidden = false; $("editor").hidden = true; $("btnInicio").hidden = true; listar();
-};
+}
+$("btnInicio").onclick = volverInicio;
 $("file").onchange = async e => { await abrirArchivo(e.target.files[0]); e.target.value = ""; };
 addEventListener("dragover", e => { e.preventDefault(); $("drop").classList.add("sobre"); });
 addEventListener("dragleave", e => { if(!e.relatedTarget) $("drop").classList.remove("sobre"); });
 addEventListener("drop", e => { e.preventDefault(); $("drop").classList.remove("sobre"); if(!inf) abrirArchivo(e.dataTransfer.files[0]); });
-addEventListener("paste", e => { const f = [...e.clipboardData.files].find(f=>/pdf/.test(f.type)); if(f && !inf){ e.preventDefault(); abrirArchivo(f); } });
+/* Pegar un PDF copiado. Los navegadores solo entregan archivos en el evento «paste»,
+   no al pulsar un botón: por eso hay un recuadro donde el móvil ofrece «Pegar». */
+addEventListener("paste", async e => {
+  if($("dlgFirma").open) return;
+  const d = e.clipboardData, l = d ? [...d.files] : [];
+  const f = l.find(f => /pdf/i.test(f.type) || /\.pdf$/i.test(f.name||""));
+  if(!f){
+    if(!inf){ e.preventDefault(); aviso(l.length ? "Lo que has copiado no es un PDF." : "No hay ningún PDF en el portapapeles. Copia el archivo, no su texto ni su enlace, y vuelve a pegarlo."); }
+    return;
+  }
+  e.preventDefault();
+  if(inf){
+    if(!confirm("¿Abrir el PDF que has pegado? El informe actual queda guardado en la pantalla de inicio.")) return;
+    await volverInicio();
+  }
+  abrirArchivo(f);
+});
+// el recuadro solo recibe el pegado: no se puede escribir en él
+$("pegar").addEventListener("beforeinput", e => e.preventDefault());
 
 /* ---------- informes guardados (IndexedDB, solo en este dispositivo) ---------- */
 let base = null;
