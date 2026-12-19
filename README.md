@@ -1,1 +1,27 @@
-# ForestYield
+# Informe de aprovechamiento
+
+Aplicación web para rellenar el informe del agente medioambiental / forestal sobre las peticiones de aprovechamiento maderable o leñoso en montes no gestionados por la Junta de Castilla y León. No es una aplicación oficial.
+
+## Uso
+
+1. Abre el PDF de la petición de informe.
+2. Rellena los datos dasocráticos, el tratamiento de restos, los condicionantes, la opción I, II o III, las observaciones y la fecha.
+3. Dibuja tu firma o añade una imagen.
+4. Descarga o comparte el PDF. Es el documento original con tus datos escritos encima.
+
+Los informes empezados se guardan en el propio navegador y se pueden retomar desde la pantalla de inicio. Los PDF, los datos y la firma no se envían a ningún servidor.
+
+## Publicar en GitHub Pages
+
+1. Sube el contenido de esta carpeta a la raíz de un repositorio.
+2. En *Settings → Pages*, elige *Deploy from a branch*, rama `main`, carpeta `/ (root)`.
+3. Abre la dirección que indique GitHub. En el móvil se puede añadir a la pantalla de inicio y funciona sin conexión.
+
+Si cambias algún archivo, sube también el número `VERSION` de `sw.js` para que los dispositivos se actualicen.
+
+No subas peticiones ni informes al repositorio: contienen datos personales.
+
+## Librerías
+
+- [PDF.js](https://mozilla.github.io/pdf.js/) 3.11.174 (Apache 2.0)
+- [pdf-lib](https://pdf-lib.js.org/) (MIT)

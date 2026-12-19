@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Informe de aprovechamiento</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#2f4d2b">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icono-192.png">
+<link rel="apple-touch-icon" href="icono-180.png">
+<link rel="stylesheet" href="estilos.css">
+</head>
+<body>
+<header class="barra">
+  <img src="icono-192.png" alt="" width="36" height="36">
+  <h1>Informe de aprovechamiento</h1>
+  <button id="btnInicio" hidden>Inicio</button>
+</header>
+
+<main id="inicio">
+  <section class="panel">
+    <button id="drop" type="button">
+      <strong>Abrir el PDF de la petición de informe</strong>
+      <span>Pulsa para elegirlo, arrástralo aquí o pégalo</span>
+    </button>
+    <input type="file" id="file" accept="application/pdf,.pdf" hidden>
+    <p id="msg" class="aviso" role="alert" hidden></p>
+    <p class="nota">El documento no sale de este dispositivo: se lee y se rellena en el propio navegador.</p>
+  </section>
+  <section class="panel" id="panelGuardados" hidden>
+    <h2>Informes guardados en este dispositivo</h2>
+    <ul id="guardados"></ul>
+  </section>
+</main>
+
+<main id="editor" hidden>
+  <nav class="pestanas">
+    <button id="tabForm" aria-pressed="true">Rellenar</button>
+    <button id="tabVista" aria-pressed="false">Vista previa</button>
+  </nav>
+  <div class="columnas">
+    <form id="form" autocomplete="off" onsubmit="return false">
+      <section class="panel" id="resumen"></section>
+      <section class="panel"><h2>Datos dasocráticos</h2><div id="dasocraticos"></div></section>
+      <section class="panel"><h2>Tratamiento de restos</h2><div id="restos"></div></section>
+      <section class="panel"><h2>Condicionantes ambientales y técnicos</h2><div id="condicionantes"></div></section>
+      <section class="panel"><h2>El agente informa</h2><div id="opciones"></div></section>
+      <section class="panel">
+        <h2><label for="observaciones">Observaciones</label></h2>
+        <textarea id="observaciones" data-k="observaciones" rows="6"></textarea>
+        <div class="fila">
+          <select id="frases" aria-label="Frases predefinidas"></select>
+          <button type="button" id="fraseGuardar">Guardar el texto como frase</button>
+          <button type="button" id="fraseBorrar" hidden>Borrar la frase</button>
+        </div>
+      </section>
+      <section class="panel">
+        <h2>Fecha y firma</h2>
+        <div class="rejilla">
+          <label>Fecha <input type="date" data-k="fecha"></label>
+          <label>Fdo. <input type="text" data-k="fdo" placeholder="Nombre o número de agente"></label>
+          <label id="campoLugar" hidden>Lugar <input type="text" data-k="lugar"></label>
+        </div>
+        <div id="firmas" class="firmas"></div>
+        <div class="fila">
+          <button type="button" id="firmaDibujar">Dibujar firma</button>
+          <button type="button" id="firmaImagen">Añadir imagen de firma</button>
+          <input type="file" id="firmaFile" accept="image/png,image/jpeg" hidden>
+        </div>
+      </section>
+    </form>
+    <aside id="vista" aria-label="Vista previa del informe"><div id="paginas"></div></aside>
+  </div>
+  <footer class="pie">
+    <div id="pendiente"></div>
+    <div class="fila">
+      <button id="btnCompartir" hidden>Compartir</button>
+      <button id="btnDescargar" class="principal">Descargar PDF</button>
+    </div>
+  </footer>
+</main>
+
+<dialog id="dlgFirma">
+  <h2>Dibuja tu firma</h2>
+  <canvas id="lienzo" width="900" height="450"></canvas>
+  <div class="fila">
+    <button type="button" id="lienzoLimpiar">Borrar</button>
+    <button type="button" id="lienzoCancelar">Cancelar</button>
+    <button type="button" id="lienzoGuardar" class="principal">Guardar firma</button>
+  </div>
+</dialog>
+
+<script src="lib/pdf.min.js"></script>
+<script src="lib/pdf-lib.min.js"></script>
+<script src="plantilla.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
