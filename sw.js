@@ -1,5 +1,5 @@
 // La versión la pone fuente/build.py.
-const VERSION = "f5c7df1bbc";
+const VERSION = "72aad11b2f";
 const CACHE = "aprovechamientos-" + VERSION;
 const FICHEROS = ["./","manifest.webmanifest","icono-180.png","icono-192.png","icono-512.png"];
 self.addEventListener("install", e => e.waitUntil(

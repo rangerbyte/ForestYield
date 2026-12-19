@@ -2,6 +2,9 @@
 
 Aplicación web para rellenar el informe del agente medioambiental / forestal sobre las peticiones de aprovechamiento maderable o leñoso en montes no gestionados por la Junta de Castilla y León. No es una aplicación oficial.
 
+**Versión:** v.2.0.0  
+**Creado por** Agente Medioambiental JCYL EAM0248
+
 ## Uso
 
 1. Abre el PDF de la petición de informe.
