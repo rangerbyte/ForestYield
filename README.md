@@ -20,7 +20,7 @@ Para probarla sin datos reales hay una petición anonimizada en [`ejemplo/petici
 2. En *Settings → Pages*, elige *Deploy from a branch*, rama `main`, carpeta `/ (root)`.
 3. Abre la dirección que indique GitHub. En el móvil se puede añadir a la pantalla de inicio y funciona sin conexión.
 
-Si cambias algún archivo, sube también el número `VERSION` de `sw.js` para que los dispositivos se actualicen.
+Toda la aplicación va dentro de `index.html`, así que también funciona abriendo ese archivo con doble clic. `sw.js`, el manifiesto y los iconos sirven para instalarla en el móvil y usarla sin conexión.
 
 No subas peticiones ni informes al repositorio: contienen datos personales.
 
